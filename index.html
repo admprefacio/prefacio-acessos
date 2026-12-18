@@ -123,8 +123,8 @@ input,select,textarea{font:inherit;color:inherit}
 .f .row{display:flex;gap:6px}
 .f .row input{flex:1}
 .f .hint{font-size:12px;color:var(--ink-3);margin-top:4px}
-.strength{height:4px;border-radius:4px;background:var(--muted-soft);margin-top:6px;overflow:hidden}
-.strength i{display:block;height:100%;width:0;transition:.2s}
+.f input.masked{-webkit-text-security:disc;text-security:disc}
+#cPassEye{width:42px;justify-content:center;padding:0}
 .check{display:flex;gap:8px;align-items:center;font-size:13px}
 .err{color:var(--danger);font-size:12px;display:none}
 
@@ -194,15 +194,13 @@ input,select,textarea{font:inherit;color:inherit}
     <div class="body">
       <div class="f"><label for="cPlat">Plataforma</label><input id="cPlat" list="plats" required placeholder="Ex.: Instagram"><datalist id="plats"></datalist></div>
       <div class="f"><label for="cUrl">Endereço de acesso (opcional)</label><input id="cUrl" type="url" placeholder="https://"></div>
-      <div class="f"><label for="cLogin">Login</label><input id="cLogin" required></div>
+      <div class="f"><label for="cLogin">Login</label><input id="cLogin" required autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore></div>
       <div class="f">
         <label for="cPass">Senha</label>
         <div class="row">
-          <input id="cPass" type="password" autocomplete="new-password">
-          <button type="button" class="btn" id="cPassEye" aria-label="Mostrar senha">👁</button>
-          <button type="button" class="btn" id="cGen" title="Gerar senha forte">Gerar</button>
+          <input id="cPass" type="text" class="masked" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore>
+          <button type="button" class="btn" id="cPassEye" aria-label="Mostrar senha"></button>
         </div>
-        <div class="strength"><i id="cStr"></i></div>
         <div class="hint" id="cPassHint">Deixe em branco para manter a senha atual.</div>
       </div>
       <label class="check"><input type="checkbox" id="c2fa"> Verificação em duas etapas ativa</label>
@@ -511,28 +509,19 @@ function openCredModal(k){
   S.editing = k || null;
   $('#mCredTitle').textContent = k ? `Editar acesso · ${k.platform}` : `Novo acesso · ${S.current.name}`;
   $('#cPlat').value = k ? k.platform : ''; $('#cUrl').value = k ? (k.url||'') : '';
-  $('#cLogin').value = k ? k.login : ''; $('#cPass').value=''; $('#cPass').type='password';
+  $('#cLogin').value = k ? k.login : ''; $('#cPass').value=''; setPassMask(true);
   $('#c2fa').checked = k ? !!k.twofa : false; $('#cNote').value = k ? (k.note||'') : '';
   $('#cPassHint').textContent = k ? 'Deixe em branco para manter a senha atual.' : 'Obrigatória para novo acesso.';
   $('#cPass').required = !k; $('#cDel').style.display = k ? '' : 'none';
-  $('#cErr').style.display='none'; strength(''); openModal('#mCred');
+  $('#cErr').style.display='none'; openModal('#mCred');
 }
 $('#cPlat').addEventListener('change', e => { const p = Object.keys(PLATFORMS).find(x=>norm(x)===norm(e.target.value)); if(p) e.target.value=p; });
-$('#cPassEye').onclick = () => { const i=$('#cPass'); i.type = i.type==='password'?'text':'password'; };
-$('#cGen').onclick = () => { const i=$('#cPass'); i.value = genPassword(16); i.type='text'; strength(i.value); };
-$('#cPass').oninput = e => strength(e.target.value);
-function genPassword(n){
-  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ','abcdefghijkmnopqrstuvwxyz','23456789','!@#$%&*?-_+'];
-  const all = sets.join(''), rnd = m => { const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%m; };
-  let out = sets.map(s => s[rnd(s.length)]);
-  while(out.length<n) out.push(all[rnd(all.length)]);
-  for(let i=out.length-1;i>0;i--){ const j=rnd(i+1); [out[i],out[j]]=[out[j],out[i]]; }
-  return out.join('');
+function setPassMask(on){
+  $('#cPass').classList.toggle('masked', on);
+  $('#cPassEye').innerHTML = on ? I.eye : I.eyeOff;
+  $('#cPassEye').ariaLabel = on ? 'Mostrar senha' : 'Ocultar senha';
 }
-function strength(p){
-  let s=0; if(p.length>=8)s++; if(p.length>=12)s++; if(/[A-Z]/.test(p)&&/[a-z]/.test(p))s++; if(/\d/.test(p))s++; if(/[^A-Za-z0-9]/.test(p))s++;
-  const el=$('#cStr'); el.style.width = p ? (s/5*100)+'%' : '0'; el.style.background = s<=2?'#C0392B':s<=3?'#E2A400':'#1E8E5A';
-}
+$('#cPassEye').onclick = () => setPassMask(!$('#cPass').classList.contains('masked'));
 $('#fCred').onsubmit = async e => {
   e.preventDefault();
   const o = { id: S.editing && S.editing.id, clientId: S.current.id, platform: $('#cPlat').value.trim(), url: $('#cUrl').value.trim(),
